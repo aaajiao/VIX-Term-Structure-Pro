@@ -1,9 +1,9 @@
 //@version=6
 // calc_bars_count uses a fixed 5000-bar execution window to stay within Pine's common historical buffer.
-indicator("VIX Term Structure Pro [v7.15]", overlay=false, calc_bars_count=5000)
+indicator("VIX Term Structure Pro [v7.16]", overlay=false, calc_bars_count=5000)
 
 // ╔════════════════════════════════════════════════════════════════════════════╗
-// ║                    VIX Term Structure Pro v7.15 使用指南                     ║
+// ║                    VIX Term Structure Pro v7.16 使用指南                     ║
 // ╠════════════════════════════════════════════════════════════════════════════╣
 // ║ 📊 仪表盘指标解读                                                           ║
 // ║----------------------------------------------------------------------------║
@@ -795,6 +795,21 @@ plotshape(final_buy_dip ? -thresh_strong - 0.3 : na, title="Buy Dip Signal", loc
 plotshape(final_euphoria_sell ? thresh_strong + 0.3 : na, title="Euphoria Sell Signal", location=location.absolute, style=shape.labeldown, color=color.new(#FF0000, 0), text="🔥", textcolor=color.white, size=size.small)
 plotshape(final_strong_sell ? thresh_strong + 0.3 : na, title="Strong Sell Signal", location=location.absolute, style=shape.labeldown, color=color.new(color.red, 20), text="🔴", textcolor=color.white, size=size.tiny)
 plotshape(final_sell_hedge ? thresh_strong + 0.3 : na, title="Sell/Hedge Signal", location=location.absolute, style=shape.labeldown, color=color.new(color.orange, 20), text="🟠", textcolor=color.white, size=size.tiny)
+
+// ========== 8.1 数据窗口读数 (v7.16 Data Window Readouts) ==========
+// 只进数据窗口、图上不画；追加在全部已有绘图之后，已有 plot id 不变。TradingView MCP 只返回 plot 数值，读不到表格/标签/提醒文本。
+// Data-window only, nothing drawn; appended after every existing plot so existing plot ids stay stable. TradingView MCP returns plot values only, not tables/labels/alert text.
+// 确认提醒档位：带符号，买侧 +1 DIP / +2 STRONG / +3 CRASH，卖侧 -1 HEDGE / -2 STRONG / -3 EUPHORIA，无为 0；取结构日去重之前的值
+// Confirmed alert level: signed, buy +1/+2/+3, sell -1/-2/-3, none 0; the pending value before structure-day dedup
+int alert_level_confirmed = pending_confirmed_buy_level > 0 ? pending_confirmed_buy_level : -pending_confirmed_sell_level
+// 趋势过滤状态：图表信号所用参考指数在趋势均线上方=1，下方=0，趋势数据缺失=na（不把缺失当作多头或空头）
+// Trend filter state for the chart-signal reference index: above MA = 1, below = 0, unavailable = na (never read as bull or bear)
+float trend_filter_state = not signal_trend_ready ? na : signal_trend_bull ? 1 : 0
+plot(score, title="Score 评分", display=display.data_window, editable=false)
+plot(pending_confirmed_score, title="Alert Score (Confirmed) 确认提醒分数", display=display.data_window, editable=false)
+plot(alert_level_confirmed, title="Alert Level (Confirmed) 确认提醒档位", display=display.data_window, editable=false)
+plot(contango_daily, title="Contango % 期限升贴水", display=display.data_window, editable=false)
+plot(trend_filter_state, title="Trend Filter (1=Above MA) 趋势过滤", display=display.data_window, editable=false)
 
 // ========== 9. 重新设计的仪表盘 (v7.8) ==========
 // 仪表盘位置转换函数

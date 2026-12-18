@@ -1,4 +1,4 @@
-# VIX Term Structure Pro v7.15
+# VIX Term Structure Pro v7.16
 
 [![TradingView](https://img.shields.io/badge/TradingView-Indicator-blue?logo=tradingview)](https://www.tradingview.com/scripts/)
 [![Pine Script](https://img.shields.io/badge/Pine%20Script-v6-brightgreen)](https://www.tradingview.com/pine-script-reference/v6/)
@@ -20,7 +20,7 @@ VIX Term Structure Pro 是一个基于 TradingView Pine Script v6 的波动率�
 
 - 主文件：`vix.pine`
 - Pine 版本：`//@version=6`
-- 指标标题：`VIX Term Structure Pro [v7.15]`
+- 指标标题：`VIX Term Structure Pro [v7.16]`
 - 历史执行窗口：`calc_bars_count=5000`
 - 主要使用场景：TradingView 上的 `SPY`、`QQQ`、`IWM` 及相关指数图表
 
@@ -275,6 +275,22 @@ QQQ: 🟢 BUY [PREVIEW] [Lv1] → 🟡DIP | Score:4.0 Z:-1.8 VIX:20(NORM) 🟢SP
 - `🚨` / `🟢` / `🟡` / `🔥` / `🔴` / `🟠` 标签
 - 深色分组式仪表盘
 
+### 数据窗口读数（v7.16）
+
+新增五条只进数据窗口的 plot（`display=display.data_window`，不可编辑），图上不多画任何东西。TradingView MCP 的 `run-pine-indicator` 只返回 plot 数值，读不到表格、标签和提醒文本，这类工具可以通过它们读到面板和确认提醒的状态。它们追加在全部已有 plot 之后，已有 plot id（`plot_1` … `plot_13`）不变。
+
+| # | 标题 | 含义 | 编码 |
+|:--|:--|:--|:--|
+| 1 | `Score 评分` | 面板上的 Score，取所选来源（盘中且开启 `Confirmed Signals Only` 时为已完成日线，否则为发展中日线） | 数值；数据缺失或预热中为 `na` |
+| 2 | `Alert Score (Confirmed) 确认提醒分数` | `Confirmed Daily Structure` 智能提醒所评估快照的分数。盘中图：上一完整结构日，当天保持不变；`1D` 及以上：图表当根K线的值，因此与 `Score` 相同 | 数值 |
+| 3 | `Alert Level (Confirmed) 确认提醒档位` | 确认路径对该快照算出的档位（共用过滤条件 + 阈值穿越），取结构日去重之前的值 | `+1` BUY DIP、`+2` STRONG BUY、`+3` CRASH BUY、`-1` SELL/HEDGE、`-2` STRONG SELL、`-3` EUPHORIA，无为 `0` |
+| 4 | `Contango % 期限升贴水` | 面板上的升贴水 `(VX2 / VX1 − 1) × 100`，与 Score 同源 | 百分比；负数为贴水（backwardation） |
+| 5 | `Trend Filter (1=Above MA) 趋势过滤` | 图表信号所用参考指数（自动识别 QQQ→NDX、IWM→RUT，其他→SPX；或手动趋势源）相对其趋势均线 | `1` 在上方、`0` 在下方、`na` 趋势数据缺失 |
+
+- `Alert Level` 只是算出的档位，不代表提醒已经发出。关闭智能提醒或选用 Preview 时序时它照样计算；去重、发送时机和投递都在它之后。
+- 在 `1D` 实时K线上，外部数据源收定之前这些值用的是发展中的日线数据。之后的历史重算可能与实时提醒当时看到的值不同。
+- 盘中图且 `Confirmed Signals Only` 关闭时，确认提醒按已完成日线的趋势过滤，而读数 5 显示的是图表信号所用的趋势。
+
 ## 关键参数分组
 
 ### Data Sources
@@ -370,6 +386,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 | 显示一致性 | 检查 Full/Mobile、分数因子/日期 tooltip、日线成交量及绘图。用上市时间较短的标的与加密货币图检查结构预热不依赖图表年龄；加密货币统计仍不可用。 |
 
 修改脚本代码或输入后，应删除并重建 TradingView 提醒，以刷新服务器快照。以上是验证清单，不代表已经通过 TradingView 编译或实盘提醒测试。
+
+## v7.16 更新内容
+
+- **TradingView MCP 可读状态**：新增五条只进数据窗口的 plot，暴露 Score、确认智能提醒快照的分数与档位、升贴水和趋势过滤状态（见[数据窗口读数](#数据窗口读数v716)）。它们追加在全部已有 plot 之后，已有 plot id 不变。计算、信号与提醒条件、输入和已有 plot 都没有改动，图上也不多画任何东西。
 
 ## v7.15 更新内容
 

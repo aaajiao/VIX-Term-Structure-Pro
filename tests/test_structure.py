@@ -355,5 +355,75 @@ class PineStructureWiringTests(unittest.TestCase):
         self.assertTrue(all("ignore_invalid_symbol=true" in line for line in requests))
 
 
+class DataWindowReadoutTests(unittest.TestCase):
+    """v7.16: panel/alert state exposed as data-window plots for TradingView MCP."""
+
+    EXISTING_TITLES = [
+        "Term Struct Z", "SKEW (Scaled)", "Upper", "Lower", "Smart Volume / 日线成交量",
+        "Crash Buy Signal", "Strong Buy Signal", "Buy Dip Signal",
+        "Euphoria Sell Signal", "Strong Sell Signal", "Sell/Hedge Signal",
+    ]
+    READOUTS = [
+        ("score", "Score 评分"),
+        ("pending_confirmed_score", "Alert Score (Confirmed) 确认提醒分数"),
+        ("alert_level_confirmed", "Alert Level (Confirmed) 确认提醒档位"),
+        ("contango_daily", "Contango % 期限升贴水"),
+        ("trend_filter_state", "Trend Filter (1=Above MA) 趋势过滤"),
+    ]
+
+    @classmethod
+    def setUpClass(cls):
+        lines = SOURCE.read_text().splitlines()
+        cls.calls = [line for line in lines if re.match(r"(plot|plotshape|plotchar|plotbar|plotcandle|plotarrow|hline|bgcolor|fill|barcolor)\(", line)]
+
+    def _title(self, call):
+        match = re.search(r'title="([^"]+)"', call) or re.search(r'^plot\([^,]+, "([^"]+)"', call)
+        return match[1] if match else None
+
+    def test_existing_plots_keep_order_and_readouts_are_appended_last(self):
+        plotted = [c for c in self.calls if c.startswith(("plot(", "plotshape("))]
+        existing, readouts = plotted[:len(self.EXISTING_TITLES)], plotted[len(self.EXISTING_TITLES):]
+        self.assertEqual([self._title(c) for c in existing], self.EXISTING_TITLES)
+        self.assertEqual(len(readouts), len(self.READOUTS))
+        self.assertLessEqual(len(readouts), 6)
+        # Nothing (plot, hline, bgcolor...) may follow the readouts or shift existing ids.
+        self.assertEqual(self.calls[-len(self.READOUTS):], readouts)
+        for call, (series, title) in zip(readouts, self.READOUTS):
+            with self.subTest(title=title):
+                self.assertEqual(
+                    call,
+                    f'plot({series}, title="{title}", display=display.data_window, editable=false)',
+                )
+
+    def test_existing_plots_do_not_use_data_window_only_display(self):
+        for call in self.calls[:-len(self.READOUTS)]:
+            self.assertNotIn("display.data_window", call)
+
+    def test_confirmed_alert_level_is_signed_and_zero_when_idle(self):
+        for buy, sell, expected in ((0, 0, 0), (1, 0, 1), (2, 0, 2), (3, 0, 3),
+                                    (0, 1, -1), (0, 2, -2), (0, 3, -3)):
+            with self.subTest(buy=buy, sell=sell):
+                self.assertEqual(_value("alert_level_confirmed", pending_confirmed_buy_level=buy,
+                                        pending_confirmed_sell_level=sell), expected)
+        # The alert path reads the same pending levels this readout encodes.
+        source = SOURCE.read_text()
+        self.assertRegex(source, r"(?m)^\s+alert_buy_crash = is_alert_preview_mode \? preview_crash_buy : pending_confirmed_buy_level == 3$")
+        self.assertRegex(source, r"(?m)^\s+alert_sell_euphoria = is_alert_preview_mode \? preview_euphoria_sell : pending_confirmed_sell_level == 3$")
+
+    def test_trend_filter_state_never_turns_missing_trend_into_a_side(self):
+        self.assertEqual(_value("trend_filter_state", signal_trend_ready=True, signal_trend_bull=True, na=math.nan), 1)
+        self.assertEqual(_value("trend_filter_state", signal_trend_ready=True, signal_trend_bull=False, na=math.nan), 0)
+        for bull in (True, False):
+            self.assertTrue(math.isnan(_value("trend_filter_state", signal_trend_ready=False,
+                                              signal_trend_bull=bull, na=math.nan)))
+
+    def test_readouts_mirror_panel_and_alert_sources(self):
+        self.assertEqual(_assignment("score"), "use_completed_chart_source ? confirmed_score_d : score_live")
+        self.assertIn("pending_confirmed_score := confirmed_feed_score", SOURCE.read_text())
+        self.assertRegex(SOURCE.read_text(), r'contango_emoji \+ str\.tostring\(contango_daily, "#\.#"\) \+ "%"')
+        # Same trend pair the chart-signal gate consumes.
+        self.assertRegex(SOURCE.read_text(), r"(?m)^\[buy_setup_level, sell_setup_level, setup_block_reason\] = f_signal_setup\(score, .*, use_trend_filter, signal_trend_ready, signal_trend_bull\)$")
+
+
 if __name__ == "__main__":
     unittest.main()

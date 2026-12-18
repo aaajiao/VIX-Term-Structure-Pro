@@ -1,4 +1,4 @@
-# VIX Term Structure Pro v7.15
+# VIX Term Structure Pro v7.16
 
 [![TradingView](https://img.shields.io/badge/TradingView-Indicator-blue?logo=tradingview)](https://www.tradingview.com/scripts/)
 [![Pine Script](https://img.shields.io/badge/Pine%20Script-v6-brightgreen)](https://www.tradingview.com/pine-script-reference/v6/)
@@ -20,7 +20,7 @@ Current script:
 
 - Main file: `vix.pine`
 - Pine version: `//@version=6`
-- Indicator title: `VIX Term Structure Pro [v7.15]`
+- Indicator title: `VIX Term Structure Pro [v7.16]`
 - Historical execution window: `calc_bars_count=5000`
 - Primary use case: SPY / QQQ / IWM / index charts on TradingView
 
@@ -275,6 +275,22 @@ The script can display:
 - `🚨` / `🟢` / `🟡` / `🔥` / `🔴` / `🟠` labels on the chart
 - dark dashboard with grouped sections
 
+### Data Window Readouts (v7.16)
+
+Five extra plots appear only in the Data Window (`display=display.data_window`, not editable); nothing new is drawn on the chart. Tools that read plot values, such as the TradingView MCP `run-pine-indicator` (it returns plot values but not tables, labels or alert text), can read the dashboard and confirmed-alert state through them. They are appended after every existing plot, so existing plot ids (`plot_1` … `plot_13`) do not move.
+
+| # | Title | Meaning | Encoding |
+|:--|:--|:--|:--|
+| 1 | `Score 评分` | The dashboard Score, from the selected source (completed day on intraday charts with `Confirmed Signals Only`, otherwise the developing day) | Number; `na` while data is missing or warming up |
+| 2 | `Alert Score (Confirmed) 确认提醒分数` | Score of the snapshot the `Confirmed Daily Structure` smart alert evaluates. Intraday: previous completed structure day, held for that day. `1D`+: the chart bar's own value, so it equals `Score` | Number |
+| 3 | `Alert Level (Confirmed) 确认提醒档位` | Level the confirmed path computed for that snapshot (shared setup gates + threshold crossing), before structure-day dedup | `+1` BUY DIP, `+2` STRONG BUY, `+3` CRASH BUY, `-1` SELL/HEDGE, `-2` STRONG SELL, `-3` EUPHORIA, `0` none |
+| 4 | `Contango % 期限升贴水` | The dashboard contango, `(VX2 / VX1 − 1) × 100`, same source as Score | Percent; negative = backwardation |
+| 5 | `Trend Filter (1=Above MA) 趋势过滤` | Chart-signal reference index (auto-detect QQQ→NDX, IWM→RUT, otherwise SPX; or the manual source) against its trend MA | `1` above, `0` below, `na` trend data unavailable |
+
+- `Alert Level` is a computed level, not proof that an alert was sent. It is computed even when Smart Alert is off or Preview timing is selected; dedup, timing and delivery come afterwards.
+- On `1D` realtime bars these values use developing daily data until the external feeds finalize. A later historical recalculation can differ from what a realtime alert saw.
+- On intraday charts with `Confirmed Signals Only` OFF, the confirmed alert gates on the completed-day trend, while readout 5 shows the trend used by chart signals.
+
 ## Key Configuration Groups
 
 ### Data Sources
@@ -370,6 +386,10 @@ These tests check numerical/state-transition models and Pine source wiring. They
 | Visual consistency | Check Full/Mobile, score factor/date tooltips, daily volume and plots. Use a recently listed symbol and a crypto chart to inspect structure warmup independently of chart age; crypto statistics remain unavailable. |
 
 Delete and recreate TradingView alerts after changing script code or inputs so the server-side snapshot is refreshed. The procedures above are a validation checklist, not a claim that TradingView compilation or live alert tests have passed.
+
+## What's New in v7.16
+
+- **State readable by TradingView MCP**: five Data-Window-only plots expose Score, the confirmed smart-alert snapshot score and level, contango and the trend-filter state (see [Data Window Readouts](#data-window-readouts-v716)). They are appended after all existing plots, so existing plot ids are unchanged. No calculation, signal or alert condition, input, or existing plot changed, and nothing new is drawn on the chart.
 
 ## What's New in v7.15
 
